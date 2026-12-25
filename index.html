@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>قراءات الكهربا</title>
+<meta name="claude:search" content="تطبيق بالعربي لتجهيز قراءات عدادات الكهربا الشهرية: معلومات ثابتة لكل عداد، صورة وقراءة، وإرسال على واتساب.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f1fa;--card:#fff;--ink:#241f45;--line:#d3cdea;--main:#5b3fc4;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#16132a;--card:#221d40;--ink:#ece9ff;--line:#453d72;--main:#b3a0ff;--on:#16132a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#16132a;--card:#221d40;--ink:#ece9ff;--line:#453d72;--main:#b3a0ff;--on:#16132a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,sans-serif}
+main{max-width:460px;margin:auto;padding:16px}
+.unit{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.unit h2{margin:0;font-size:1.15rem;flex:1}.head{display:flex;gap:10px;align-items:center}.pick{margin:0;padding:8px 12px;border-radius:8px;background:var(--main);color:var(--on);font-weight:700;cursor:pointer}.pick input{position:absolute;opacity:0;width:1px}.pick:focus-within{outline:3px solid var(--ink)}
+label{display:block;margin-top:8px}
+input,textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+img{max-width:100%;max-height:320px;display:block;margin-top:8px}
+button,a.btn{display:block;width:100%;text-align:center;font:700 1.05rem Cairo,sans-serif;padding:12px;border:0;border-radius:10px;background:var(--main);color:var(--on);margin-top:10px;text-decoration:none}
+img[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>قراءات الكهربا</h1>
+<label for="phone">رقم الواتساب اللي هتبعتله</label><input id="phone" type="tel" placeholder="01xxxxxxxxx">
+<div id="units"></div>
+<button id="save" hidden>احفظ كل الصور على الموبايل</button>
+<button id="share">شارك الصور والقراءات</button>
+<a class="btn" id="wa" target="_blank" rel="noopener">ابعت القراءات كتابة للرقم</a>
+<p id="msg" role="status"></p>
+</main>
+<script>
+const units=[['الدور الأرضي','71/12/295'],['الدور الأول','71/12/300'],['الدور التاني','71/12/305'],['الدور التالت','71/12/310'],['الجراج','71/12/280'],['السطح','71/12/290'],['السلم','71/12/285']];
+let d={phone:''};
+try{d=Object.assign(d,JSON.parse(localStorage.getItem('meters'))||{})}catch(e){}
+const keep=()=>{try{localStorage.setItem('meters',JSON.stringify(d))}catch(e){}};
+const $=id=>document.getElementById(id),reads={},photos={},files={},turn={};
+const info=([n,acc])=>[n,'رقم الحساب: '+acc,'قراءة العداد: '+(reads[n]||'-')];
+function text(){return units.filter(u=>reads[u[0]]||photos[u[0]]).map(u=>info(u).join('\n')).join('\n\n')}
+function link(){
+  let p=d.phone.replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,'').replace(/^00/,'');
+  if(p.startsWith('01'))p='2'+p;
+  $('wa').href='https://wa.me/'+p+'?text='+encodeURIComponent(text());
+}
+function stamp(u,i,img){
+  const n=u[0],photo=photos[n];if(!photo)return;
+  delete files[n];
+  const w=Math.min(1280,photo.width),h=Math.round(photo.height*w/photo.width),line=Math.round(w/14);
+  const c=document.createElement('canvas');c.width=w;c.height=h+line*4;
+  const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(photo,0,0,w,h);
+  x.fillStyle='#000';x.font='700 '+Math.round(line*.7)+'px Cairo,sans-serif';x.textAlign='center';x.direction='rtl';
+  info(u).forEach((t,k)=>x.fillText(t,w/2,h+line*(k+1.1),w-20));
+  const v=turn[n]=(turn[n]||0)+1;
+  c.toBlob(b=>{if(v!==turn[n]||!b)return;files[n]=new File([b],'meter-'+(i+1)+'.jpg',{type:'image/jpeg'});img.src=c.toDataURL('image/jpeg',.85);img.hidden=false},'image/jpeg',.85);
+}
+units.forEach((u,i)=>{
+  const n=u[0],e=document.createElement('section');e.className='unit';
+  e.innerHTML=`<div class="head"><h2>${n}</h2><label class="pick">ارفع الصورة<input type="file" accept="image/*"></label></div><small>رقم الحساب: ${u[1]}</small><label>قراءة العداد<input inputmode="decimal"></label><img alt="صورة عداد ${n}" hidden>`;
+  const [f,r]=e.querySelectorAll('input'),img=e.querySelector('img');
+  r.oninput=()=>{reads[n]=r.value.trim();stamp(u,i,img);link()};
+  f.onchange=()=>{
+    const file=f.files[0];if(!file)return;
+    const p=new Image();p.onload=()=>{photos[n]=p;stamp(u,i,img);link()};
+    p.onerror=()=>{$('msg').textContent='الصورة مفتحتش، جرّب صورة تانية.'};
+    p.src=URL.createObjectURL(file);
+  };
+  $('units').append(e);
+});
+$('phone').value=d.phone;
+$('phone').oninput=e=>{d.phone=e.target.value;keep();link()};
+$('wa').onclick=e=>{
+  if(!text()||!d.phone){e.preventDefault();$('msg').textContent='اكتب الرقم وقراءة واحدة على الأقل.'}
+};
+$('share').onclick=async()=>{
+  const list=units.map(u=>files[u[0]]).filter(Boolean),t=text();
+  if(!t){$('msg').textContent='ضيف قراءة أو صورة الأول.';return}
+  try{
+    const data={text:t,files:list};
+    if(!list.length||!navigator.canShare||!navigator.canShare(data))throw 0;
+    await navigator.share(data);
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    $('msg').textContent='المشاركة مش متاحة في المتصفح ده، افتح الرابط في Chrome أو Safari.';
+  }
+};
+link();
+(async()=>{
+  const dl=window.claude?await window.claude.use('downloads'):null;
+  if(!dl)return;
+  $('save').hidden=false;
+  $('save').onclick=async()=>{
+    const list=units.map(u=>files[u[0]]).filter(Boolean);
+    if(!list.length){$('msg').textContent='ارفع صورة الأول.';return}
+    let k=0;
+    for(const f of list){
+      try{await dl.save({filename:f.name,data:f});k++}catch(e){break}
+    }
+    $('msg').textContent='اتحفظ '+k+' من '+list.length+' صور.';
+  };
+})();
+</script>
+</body>
+</html>
